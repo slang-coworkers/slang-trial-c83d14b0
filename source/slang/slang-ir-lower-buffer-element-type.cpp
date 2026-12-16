@@ -407,7 +407,7 @@ const char* getLayoutName(IRTypeLayoutRuleName name)
 void maybeAddPhysicalTypeDecoration(IRBuilder& builder, IRInst* type, TypeLoweringConfig config)
 {
     if (config.lowerToPhysicalType)
-        builder.addPhysicalTypeDecoration(type);
+        builder.addPhysicalTypeDecoration(type, config.layoutRuleName);
 }
 
 struct LoweredElementTypeContext

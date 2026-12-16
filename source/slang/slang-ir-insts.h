@@ -4622,9 +4622,12 @@ $(type_info.return_type) $(type_info.method_name)(
     IRVarLayout* getVarLayout(List<IRInst*> const& operands);
     IREntryPointLayout* getEntryPointLayout(IRVarLayout* paramsLayout, IRVarLayout* resultLayout);
 
-    void addPhysicalTypeDecoration(IRInst* value)
+    void addPhysicalTypeDecoration(IRInst* value, IRTypeLayoutRuleName layoutRuleName)
     {
-        addDecoration(value, kIROp_PhysicalTypeDecoration);
+        addDecoration(
+            value,
+            kIROp_PhysicalTypeDecoration,
+            getIntValue(getIntType(), (IRIntegerValue)layoutRuleName));
     }
 
     void addAlignedAddressDecoration(IRInst* value, IRInst* alignment)

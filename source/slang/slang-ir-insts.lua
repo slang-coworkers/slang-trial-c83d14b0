@@ -1658,7 +1658,9 @@ local insts = {
 			{
 				PhysicalType = {
 					struct_name = "PhysicalTypeDecoration",
-					min_operands = 1,
+					-- The layout rule (IRTypeLayoutRuleName as IRIntLit) that this
+					-- physical type was created to conform to.
+					operands = { { "layoutRule" } },
 				},
 			},
 			{

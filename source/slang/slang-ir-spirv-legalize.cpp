@@ -138,7 +138,7 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
             inst->getElementType(),
             builder.getIntValue(builder.getIntType(), elementSize.getStride()));
         const auto structType = builder.createStructType();
-        builder.addPhysicalTypeDecoration(structType);
+        builder.addPhysicalTypeDecoration(structType, layoutRules->ruleName);
         const auto arrayKey = builder.createStructKey();
         builder.createStructField(structType, arrayKey, arrayType);
         IRSizeAndAlignment structSize;
@@ -211,10 +211,13 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
     IRType* wrapConstantBufferElement(IRInst* cbParamInst)
     {
         auto innerType = as<IRParameterGroupType>(cbParamInst->getDataType())->getElementType();
+        auto rules = getTypeLayoutRuleForBuffer(
+            m_sharedContext->m_targetProgram,
+            cbParamInst->getDataType());
         IRBuilder builder(cbParamInst);
         builder.setInsertBefore(cbParamInst);
         auto structType = builder.createStructType();
-        builder.addPhysicalTypeDecoration(structType);
+        builder.addPhysicalTypeDecoration(structType, rules->ruleName);
         addToWorkList(structType);
         StringBuilder sb;
         sb << "cbuffer_";
@@ -226,9 +229,6 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
         builder.setInsertBefore(cbParamInst);
         auto newCbType = builder.getType(cbParamInst->getDataType()->getOp(), structType);
         cbParamInst->setFullType(newCbType);
-        auto rules = getTypeLayoutRuleForBuffer(
-            m_sharedContext->m_targetProgram,
-            cbParamInst->getDataType());
         IRSizeAndAlignment sizeAlignment;
         getSizeAndAlignment(m_sharedContext->m_targetRequest, rules, structType, &sizeAlignment);
         traverseUses(
@@ -2300,13 +2300,21 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                             if (!alignDecor)
                                 break;
                             auto valueType = ptrType->getValueType();
-                            auto layout = valueType->findDecoration<IRSizeAndAlignmentDecoration>();
-                            if (!layout)
+                            IRSizeAndAlignment valueTypeLayout;
+                            auto layoutRules =
+                                IRTypeLayoutRules::get(getLayoutRuleNameForType(valueType));
+                            if (!layoutRules)
+                                break;
+                            if (getSizeAndAlignment(
+                                    m_sharedContext->m_targetRequest,
+                                    layoutRules,
+                                    valueType,
+                                    &valueTypeLayout) != SLANG_OK)
                                 break;
                             auto alignment = getIntVal(alignDecor->getAlignment());
                             if (inst->getOp() == kIROp_GetElementPtr)
                             {
-                                if (alignment >= layout->getAlignment())
+                                if (alignment >= valueTypeLayout.alignment)
                                 {
                                     IRBuilder builder(inst);
                                     builder.addAlignedAddressDecoration(
@@ -2316,7 +2324,6 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                             }
                             else
                             {
-                                IRTypeLayoutRuleName layoutRuleName = layout->getLayoutName();
                                 auto field = findStructField(
                                     valueType,
                                     (IRStructKey*)as<IRFieldAddress>(inst)->getField());
@@ -2325,7 +2332,7 @@ struct SPIRVLegalizationContext : public SourceEmitterBase
                                 IRIntegerValue offset = 0;
                                 if (getOffset(
                                         m_sharedContext->m_targetRequest,
-                                        IRTypeLayoutRules::get(layoutRuleName),
+                                        layoutRules,
                                         field,
                                         &offset) != SLANG_OK)
                                     break;

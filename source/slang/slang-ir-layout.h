@@ -136,11 +136,23 @@ Result getStd430SizeAndAlignment(
 
 /// Compute (if necessary) and return the std430 offset of `field`
 ///
-/// This operation can fail if the parent type of `field` is not one
-/// that can be stored in general-purpose memory. In that case, the
+/// This operation can fail if the parent type of `field` is not one that
+/// can be stored in general-purpose memory. In that case, the
 /// field is considered to have no std430 offset.
 ///
 Result getStd430Offset(TargetRequest* targetReq, IRStructField* field, IRIntegerValue* outOffset);
+
+/// Get the layout rule name that a type must be laid out with.
+///
+/// A physical type created by the buffer-element-type lowering pass records
+/// the layout rule it was created under in its `PhysicalTypeDecoration`, and
+/// that recorded rule takes precedence. This matters because a type can have
+/// `SizeAndAlignmentDecoration`s under several different rule names (e.g. a
+/// natural-layout query performed during emission), and the order of
+/// decorations on an instruction is not significant, so no particular one of
+/// them can be relied upon to identify the type's layout.
+///
+IRTypeLayoutRuleName getLayoutRuleNameForType(IRType* type);
 
 std::optional<IRTypeLayoutRuleName> getTypeLayoutRuleNameFromOp(
     IROp layoutTypeOp,
