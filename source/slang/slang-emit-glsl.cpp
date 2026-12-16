@@ -2844,14 +2844,18 @@ bool GLSLSourceEmitter::tryEmitInstStmtImpl(IRInst* inst)
             m_writer->emit("uvec2(");
             emitOperand(inst->getOperand(0), getInfo(EmitOp::General));
             m_writer->emit("._data.length(), ");
+            // The stride of the element type is defined by the layout rule it was
+            // lowered with, recorded in the element type's physical-type decoration.
             auto elementType =
                 as<IRHLSLStructuredBufferTypeBase>(inst->getOperand(0)->getDataType())
                     ->getElementType();
-
-            // The element type should have a `SizeAndAlignment` decoration created during lowering.
-            auto sizeDecor = elementType->findDecoration<IRSizeAndAlignmentDecoration>();
-            SLANG_ASSERT(sizeDecor);
-            const auto stride = align(sizeDecor->getSize(), (int)sizeDecor->getAlignment());
+            IRSizeAndAlignment elementSizeAlignment;
+            getSizeAndAlignment(
+                m_codeGenContext->getTargetReq(),
+                IRTypeLayoutRules::get(getLayoutRuleNameForType(elementType)),
+                elementType,
+                &elementSizeAlignment);
+            const auto stride = elementSizeAlignment.getStride();
 
             m_writer->emit(stride);
             m_writer->emit(");\n");
