@@ -2201,9 +2201,8 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
                         IRSizeAndAlignment sizeAndAlignment;
                         uint32_t stride;
 
-                        if (auto layout = valueType->findDecoration<IRSizeAndAlignmentDecoration>())
+                        if (auto rule = IRTypeLayoutRules::get(getLayoutRuleNameForType(valueType)))
                         {
-                            auto rule = IRTypeLayoutRules::get(layout->getLayoutName());
                             getSizeAndAlignment(
                                 m_targetRequest,
                                 rule,
@@ -2254,9 +2253,16 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
 
                 auto structType = as<IRStructType>(inst);
                 uint64_t structSize = 0;
-                if (auto layoutDecor = structType->findDecoration<IRSizeAndAlignmentDecoration>())
                 {
-                    structSize = layoutDecor->getSize();
+                    IRSizeAndAlignment structLayout;
+                    if (getSizeAndAlignment(
+                            m_targetRequest,
+                            IRTypeLayoutRules::get(getLayoutRuleNameForType(structType)),
+                            structType,
+                            &structLayout) == SLANG_OK)
+                    {
+                        structSize = structLayout.size;
+                    }
                 }
 
                 if (structSize >= (uint64_t)IRSizeAndAlignment::kIndeterminateSize)
@@ -6387,12 +6393,7 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
          * assigned the same Offset.
          *
          *****/
-        auto layout = structType->findDecoration<IRSizeAndAlignmentDecoration>();
-        IRTypeLayoutRuleName layoutRuleName = IRTypeLayoutRuleName::Natural;
-        if (layout)
-        {
-            layoutRuleName = layout->getLayoutName();
-        }
+        IRTypeLayoutRuleName layoutRuleName = getLayoutRuleNameForType(structType);
         int32_t id = 0;
         bool isPhysicalType = isPhysicalCompositeType(structType);
         for (auto field : structType->getFields())
@@ -8348,11 +8349,16 @@ struct SPIRVEmitContext : public SourceEmitterBase, public SPIRVEmitSharedContex
         // stride, which is not expressible in spirv_asm blocks
         auto arrayType = cast<IRArrayTypeBase>(bufType->getFields().getFirst()->getFieldType());
 
-        // The element type should have a `SizeAndAlignment` decoration created during lowering.
-        auto sizeDecor =
-            arrayType->getElementType()->findDecoration<IRSizeAndAlignmentDecoration>();
-        SLANG_ASSERT(sizeDecor);
-        const auto stride = align(sizeDecor->getSize(), (int)sizeDecor->getAlignment());
+        // The stride of the element type is defined by the layout rule it was
+        // lowered with, recorded in the element type's physical-type decoration.
+        auto elementType = arrayType->getElementType();
+        IRSizeAndAlignment elementSizeAlignment;
+        getSizeAndAlignment(
+            m_targetRequest,
+            IRTypeLayoutRules::get(getLayoutRuleNameForType(elementType)),
+            elementType,
+            &elementSizeAlignment);
+        const auto stride = elementSizeAlignment.getStride();
 
         auto strideOperand = emitIntConstant(stride, builder.getUIntType());
         auto result =

@@ -1332,9 +1332,13 @@ bool WGSLSourceEmitter::tryEmitInstStmtImpl(IRInst* inst)
             if (structuredBufferType)
             {
                 auto elementType = structuredBufferType->getElementType();
-                auto sizeDecor = elementType->findDecoration<IRSizeAndAlignmentDecoration>();
-                SLANG_ASSERT(sizeDecor);
-                strideValue = align(sizeDecor->getSize(), (int)sizeDecor->getAlignment());
+                IRSizeAndAlignment elementSizeAlignment;
+                getSizeAndAlignment(
+                    getTargetReq(),
+                    IRTypeLayoutRules::get(getLayoutRuleNameForType(elementType)),
+                    elementType,
+                    &elementSizeAlignment);
+                strideValue = elementSizeAlignment.getStride();
             }
             else
             {

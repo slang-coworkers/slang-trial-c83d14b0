@@ -883,6 +883,20 @@ Result getStd430Offset(TargetRequest* targetReq, IRStructField* field, IRInteger
     return getOffset(targetReq, IRTypeLayoutRules::getStd430(), field, outOffset);
 }
 
+IRTypeLayoutRuleName getLayoutRuleNameForType(IRType* type)
+{
+    if (auto physicalDecor = type->findDecoration<IRPhysicalTypeDecoration>())
+    {
+        if (physicalDecor->getOperandCount() != 0)
+            return (IRTypeLayoutRuleName)getIntVal(physicalDecor->getLayoutRule());
+    }
+    if (auto layout = type->findDecoration<IRSizeAndAlignmentDecoration>())
+    {
+        return layout->getLayoutName();
+    }
+    return IRTypeLayoutRuleName::Natural;
+}
+
 IRTypeLayoutRules* IRTypeLayoutRules::getStd430()
 {
     static Std430LayoutRules rules;
